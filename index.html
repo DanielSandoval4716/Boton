@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haz clic</title>
+<style>
+  :root { --hue: 348; --size: min(60vw, 260px); }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: #fff; color: #222; overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2rem;
+    user-select: none; -webkit-user-select: none;
+  }
+  body { transition: gap .5s cubic-bezier(.7,0,.3,1); }
+  body.end { gap: 0; }
+  h1 { margin: 0; font-size: clamp(1.2rem, 4vw, 1.7rem); font-weight: 600; text-align: center; padding: 0 1rem; max-width: 92vw; text-wrap: balance;
+       transition: opacity .25s, filter .25s, transform .25s; }
+  h1.out { opacity: 0; filter: blur(6px); transform: translateY(-14px); }
+  h1.final { color: hsl(var(--hue) 68% 46%); font-size: clamp(1.8rem, 6vw, 3rem); font-weight: 700; line-height: 1.25; }
+  .word { display: inline-block; white-space: nowrap; }
+  .ch { display: inline-block; white-space: pre; animation: rise .55s both cubic-bezier(.2,.8,.3,1); }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.7); filter: blur(8px); } }
+  #count { font-variant-numeric: tabular-nums; }
+  h1.swap { animation: swap .6s; }
+  @keyframes swap { 30% { transform: scale(1.15); } }
+  .stage { position: relative; width: calc(var(--size) + 40px); height: calc(var(--size) + 40px); display: grid; place-items: center; }
+  .stage { transition: height .5s cubic-bezier(.7,0,.3,1); }
+  .stage.gone { height: 0; pointer-events: none; }
+  .stage.gone svg { opacity: 0; }
+  svg { transition: opacity .5s; position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+  .track { fill: none; stroke: #f6e3e8; stroke-width: 6; }
+  .bar { fill: none; stroke: hsl(var(--hue) 68% 48%); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .15s ease-out; }
+  #btn {
+    position: relative; z-index: 1;
+    width: var(--size); height: var(--size); border: 0; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, hsl(var(--hue) 78% 66%), hsl(var(--hue) 70% 44%));
+    box-shadow: 0 10px 0 hsl(var(--hue) 68% 30%), 0 18px 30px rgba(120,20,50,.25);
+    color: #fff; font-size: clamp(1.4rem, 5vw, 2rem); font-weight: 700;
+    transition: transform .08s, box-shadow .08s;
+    touch-action: manipulation;
+  }
+  #btn:active, #btn.down { transform: translateY(8px) scale(.97); box-shadow: 0 2px 0 hsl(var(--hue) 68% 30%), 0 6px 12px rgba(120,20,50,.25); }
+  #btn:focus-visible { outline: 4px solid hsl(var(--hue) 80% 82%); outline-offset: 6px; }
+  #btn.pop { animation: pop .25s; }
+  @keyframes pop { 40% { filter: brightness(1.2); } }
+  body.shake { animation: shake .35s; }
+  @keyframes shake { 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+  .float { position: fixed; pointer-events: none; font-weight: 700; z-index: 5; color: hsl(var(--hue) 68% 44%); }
+  .heart { position: fixed; pointer-events: none; z-index: 5; }
+  .flash { position: fixed; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: hsl(var(--hue) 78% 58%); pointer-events: none; z-index: 3; }
+  .wave { position: fixed; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 3px solid hsl(var(--hue) 68% 55%); border-radius: 50%; pointer-events: none; z-index: 4; }
+  .dot { position: fixed; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; z-index: 5; }
+  #mute { position: fixed; top: 14px; right: 14px; border: 0; background: #f7eef0; width: 44px; height: 44px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; }
+  #toast { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -140%); background: #fff; border-radius: 14px; padding: .9rem 1.2rem; text-align: center; z-index: 12; box-shadow: 0 8px 30px rgba(120,20,50,.25); opacity: 0; transition: transform .4s cubic-bezier(.2,.9,.3,1.2), opacity .3s; max-width: 90vw; }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; }
+  #toast a { color: hsl(var(--hue) 68% 44%); }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { body.shake, .ch, h1.swap { animation: none; } #btn, .bar, #toast, h1, .stage, body { transition: none; } }
+</style>
+</head>
+<body>
+
+<button id="mute" aria-label="Silenciar sonido">🔊</button>
+<h1 id="msg"></h1>
+
+<div class="stage" id="stageBox">
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="track" cx="50" cy="50" r="47"/>
+    <circle class="bar" id="bar" cx="50" cy="50" r="47"/>
+  </svg>
+  <button id="btn">¡Clic!</button>
+</div>
+
+<div id="toast" role="status">
+  <strong>¡Enlace abierto!</strong><br>
+  <a id="toastLink" href="#" target="_blank" rel="noopener">¿No se abrió? Haz clic aquí</a>
+</div>
+
+<script>
+// ====== CONFIGURACIÓN (cambia aquí) ======
+// Cada etapa: clics necesarios, mensaje ({n} = clics restantes) y enlace que se abre al completarla (null = ninguno).
+// Al completar la última etapa el botón desaparece y se muestra FINAL_TEXT.
+// Puedes añadir o quitar etapas.
+const STAGES = [
+  { clicks: 100, text: "Haz clic {n} veces",           url: "https://youtube.com/shorts/UOFEkU1GSR8?si=6qykSGnufHN4nRnZ" }, // <- 1.er enlace
+  { clicks: 50,  text: "Solo otras {n} más porfa... 💔",     url: null },                                          // <- sin enlace: aquí el botón desaparece
+];
+const FINAL_TEXT = "Te quiero mucho nayeli 🖕."; // <- texto rojo que aparece al terminar
+// =========================================
+
+const $ = id => document.getElementById(id);
+const btn = $("btn"), bar = $("bar"), msg = $("msg"), root = document.documentElement;
+const C = 2 * Math.PI * 47;
+bar.style.strokeDasharray = C;
+
+let stage = 0, clicks = 0, muted = false, ctx = null, done = false, toastTimer;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PINKS = ["#e8456b", "#ff8fa8", "#c2185b", "#ffd1dc", "#fff"];
+
+// ---------- Sonido (Web Audio, sin archivos externos) ----------
+function audio() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function tone(freq, dur = .1, type = "triangle", vol = .25, delay = 0) {
+  if (muted) return;
+  const a = audio(), t = a.currentTime + delay;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t); o.stop(t + dur);
+}
+const total = () => STAGES[stage].clicks;
+function clickSound() { const p = clicks / total() * 100; tone(260 + p * 9, .09, "triangle", .3); tone(130 + p * 4, .06, "square", .08); }
+function milestoneSound() { [523, 659, 784].forEach((f, i) => tone(f, .18, "sine", .25, i * .08)); }
+function winSound() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, .25, "sine", .3, i * .11)); }
+
+// ---------- Efectos visuales ----------
+function burst(x, y, n) {
+  if (reduced) return;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement("div");
+    d.className = "dot";
+    d.style.left = x + "px"; d.style.top = y + "px";
+    d.style.background = PINKS[i % PINKS.length];
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 140;
+    d.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(${Math.cos(a) * dist}px, ${Math.sin(a) * dist + 40}px) scale(.2)`, opacity: 0 }
+    ], { duration: 600 + Math.random() * 400, easing: "cubic-bezier(.2,.8,.3,1)" }).onfinish = () => d.remove();
+  }
+}
+function floatText(text, x, y) {
+  const f = document.createElement("div");
+  f.className = "float"; f.textContent = text;
+  f.style.left = x - 12 + "px"; f.style.top = y + "px";
+  document.body.appendChild(f);
+  f.animate([{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(-90px)", opacity: 0 }],
+    { duration: 700, easing: "ease-out" }).onfinish = () => f.remove();
+}
+function confetti() {
+  for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * (.15 + Math.random() * .7), innerHeight * (.2 + Math.random() * .4), 40), i * 250);
+}
+
+// ---------- Lógica ----------
+function render() {
+  const left = total() - clicks;
+  bar.style.strokeDashoffset = C * (1 - clicks / total());
+  msg.innerHTML = STAGES[stage].text.replace("{n}", `<span id="count">${left}</span>`);
+  btn.textContent = left <= 10 ? left : "¡Clic!";
+}
+
+function showToast(url) {
+  $("toastLink").href = url;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 6000);
+}
+
+function shockwave(x, y) {
+  if (reduced) return;
+  const w = document.createElement("div");
+  w.className = "wave"; w.style.left = x + "px"; w.style.top = y + "px";
+  document.body.appendChild(w);
+  w.animate([{ transform: "scale(1)", opacity: .8 }, { transform: "scale(28)", opacity: 0 }],
+    { duration: 1000, easing: "cubic-bezier(.1,.7,.3,1)" }).onfinish = () => w.remove();
+}
+function hearts(x, y, n) {
+  if (reduced) return;
+  for (let i = 0; i < n; i++) {
+    const h = document.createElement("div");
+    h.className = "heart"; h.textContent = ["❤️", "💗", "💖", "🩷"][i % 4];
+    h.style.left = x + "px"; h.style.top = y + "px"; h.style.fontSize = 18 + Math.random() * 18 + "px";
+    document.body.appendChild(h);
+    const dx = (Math.random() - .5) * 320, dy = -120 - Math.random() * 260, rot = (Math.random() - .5) * 90;
+    h.animate([
+      { transform: "translate(0,0) scale(.3)", opacity: 0 },
+      { transform: `translate(${dx * .4}px, ${dy * .4}px) scale(1.1) rotate(${rot / 2}deg)`, opacity: 1, offset: .25 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.9) rotate(${rot}deg)`, opacity: 0 }
+    ], { duration: 1400 + Math.random() * 900, delay: Math.random() * 300, easing: "ease-out", fill: "backwards" }).onfinish = () => h.remove();
+  }
+}
+const graphemes = t => window.Intl && Intl.Segmenter ? Array.from(new Intl.Segmenter("es", { granularity: "grapheme" }).segment(t), x => x.segment) : [...t];
+
+// Final: el botón explota al instante, el título cambia a rojo y el texto aparece letra a letra
+function flash(x, y) {
+  if (reduced) return;
+  const f = document.createElement("div");
+  f.className = "flash"; f.style.left = x + "px"; f.style.top = y + "px";
+  document.body.appendChild(f);
+  f.animate([{ transform: "scale(1)", opacity: .9 }, { transform: "scale(70)", opacity: 0 }],
+    { duration: 650, easing: "cubic-bezier(.1,.8,.2,1)" }).onfinish = () => f.remove();
+}
+function ending() {
+  done = true; btn.disabled = true;
+  $("toast").classList.remove("show");
+  const r = btn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  winSound(); tone(90, .5, "sawtooth", .25); // golpe grave de la explosión
+  navigator.vibrate && navigator.vibrate([200, 40, 100]);
+  flash(cx, cy); shockwave(cx, cy); setTimeout(() => shockwave(cx, cy), 120);
+  burst(cx, cy, 90); hearts(cx, cy, 22);
+  if (!reduced) { document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake"); }
+  if (reduced) btn.style.visibility = "hidden";
+  else btn.animate([                                   // el botón se hincha y revienta
+    { transform: "scale(1)", opacity: 1, filter: "brightness(1)" },
+    { transform: "scale(1.25)", opacity: 1, filter: "brightness(1.4)", offset: .18 },
+    { transform: "scale(3.5)", opacity: 0, filter: "brightness(2)" }
+  ], { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)", fill: "forwards" });
+
+  msg.classList.add("out");                                                // el texto viejo se va ya
+  setTimeout(() => { $("stageBox").classList.add("gone"); document.body.classList.add("end"); }, 120); // el hueco se cierra
+  setTimeout(() => {                                                       // aparece el texto nuevo, rojo
+    msg.textContent = "";
+    let word = null, i = 0;
+    graphemes(FINAL_TEXT).forEach(c => {
+      if (c === " ") { msg.appendChild(document.createTextNode(" ")); word = null; return; }
+      if (!word) { word = document.createElement("span"); word.className = "word"; msg.appendChild(word); } // las palabras no se parten al saltar de línea
+      const sp = document.createElement("span");
+      sp.className = "ch"; sp.textContent = c; sp.style.animationDelay = i++ * 28 + "ms";
+      word.appendChild(sp);
+    });
+    msg.classList.add("final"); msg.classList.remove("out");
+  }, 330);
+}
+
+function completeStage() {
+  const st = STAGES[stage];
+  if (st.url) window.open(st.url, "_blank", "noopener"); // dentro del clic, para que el navegador no lo bloquee
+  if (stage === STAGES.length - 1) return ending();
+  winSound(); confetti();
+  navigator.vibrate && navigator.vibrate([100, 50, 100, 50, 200]);
+  bar.style.strokeDashoffset = 0;
+  stage++; clicks = 0;
+  showToast(st.url);
+  setTimeout(() => { render(); msg.classList.remove("swap"); void msg.offsetWidth; msg.classList.add("swap"); }, 500); // deja ver el anillo completo un instante
+}
+
+function press(e) {
+  if (done) return;
+  clicks++;
+  const r = btn.getBoundingClientRect();
+  const x = e && e.clientX ? e.clientX : r.left + r.width / 2;
+  const y = e && e.clientY ? e.clientY : r.top + r.height / 2;
+
+  btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop");
+  floatText("+1", x, y - 20);
+  burst(x, y, 6);
+  navigator.vibrate && navigator.vibrate(15);
+
+  if (clicks >= total()) { render(); return completeStage(); }
+
+  if (clicks % 10 === 0) {
+    milestoneSound();
+    burst(r.left + r.width / 2, r.top + r.height / 2, 24);
+    if (!reduced) { document.body.classList.remove("shake"); void document.body.offsetWidth; document.body.classList.add("shake"); }
+    navigator.vibrate && navigator.vibrate([30, 30, 30]);
+  } else clickSound();
+  render();
+}
+
+btn.addEventListener("pointerdown", () => { btn.classList.add("down"); audio(); });
+["pointerup", "pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => btn.classList.remove("down")));
+btn.addEventListener("click", press);
+
+$("mute").addEventListener("click", e => {
+  muted = !muted;
+  e.currentTarget.textContent = muted ? "🔇" : "🔊";
+  e.currentTarget.setAttribute("aria-label", muted ? "Activar sonido" : "Silenciar sonido");
+});
+
+render();
+</script>
+</body>
+</html>
